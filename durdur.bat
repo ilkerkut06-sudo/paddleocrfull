@@ -10,13 +10,14 @@ echo.
 
 :: Stop Node.js (Frontend)
 echo [1/3] Frontend durduruluyor...
-taskkill /F /IM node.exe /T > nul 2>&1
+taskkill /F /FI "WINDOWTITLE eq LPR Frontend*" > nul 2>&1
+taskkill /F /IM node.exe > nul 2>&1
 echo [OK] Frontend durduruldu
 
 :: Stop Python (Backend)
 echo [2/3] Backend durduruluyor...
 taskkill /F /FI "WINDOWTITLE eq LPR Backend*" > nul 2>&1
-taskkill /F /IM python.exe /T > nul 2>&1
+for /f "tokens=5" %%a in ('netstat -aon ^| find ":8001" ^| find "LISTENING"') do taskkill /F /PID %%a > nul 2>&1
 echo [OK] Backend durduruldu
 
 :: Optionally stop MongoDB

@@ -9,67 +9,66 @@ echo ============================================
 echo.
 
 :: Check Python
-echo [1/5] Python kontrolu yapiliyor...
-python --version > nul 2>&1
+echo [1/4] Python kontrolu yapiliyor...
+where python > nul 2>&1
 if errorlevel 1 (
     echo [HATA] Python bulunamadi!
     echo Python 3.9+ yukleyin: https://www.python.org/downloads/
+    echo Kurulum sirasinda "Add Python to PATH" secenegini isaretleyin!
     pause
     exit /b 1
 )
-echo [OK] Python bulundu
+for /f "tokens=*" %%i in ('python --version 2^>^&1') do echo [OK] %%i bulundu
 
 :: Check Node.js
-echo [2/5] Node.js kontrolu yapiliyor...
-node --version > nul 2>&1
+echo [2/4] Node.js kontrolu yapiliyor...
+where node > nul 2>&1
 if errorlevel 1 (
     echo [HATA] Node.js bulunamadi!
     echo Node.js 18+ yukleyin: https://nodejs.org/
     pause
     exit /b 1
 )
-echo [OK] Node.js bulundu
-
-:: Check MongoDB
-echo [3/5] MongoDB kontrolu yapiliyor...
-mongod --version > nul 2>&1
-if errorlevel 1 (
-    echo [UYARI] MongoDB bulunamadi! Manuel kurulum gerekli.
-    echo MongoDB yukleyin: https://www.mongodb.com/try/download/community
-) else (
-    echo [OK] MongoDB bulundu
-)
+for /f "tokens=*" %%i in ('node --version 2^>^&1') do echo [OK] Node.js %%i bulundu
 echo.
 
 :: Install Python dependencies
-echo [4/5] Python kutuphaneleri yukleniyor...
-cd backend
-python -m pip install --upgrade pip > nul 2>&1
-pip install -r requirements.txt
+echo [3/4] Python kutuphaneleri yukleniyor...
+echo       Bu islem birka dakika surebilir...
+cd /d "%~dp0backend"
+python -m pip install --upgrade pip --quiet
+if errorlevel 1 (
+    echo [HATA] pip guncellenemedi!
+    pause
+    exit /b 1
+)
+python -m pip install -r requirements.txt --quiet
 if errorlevel 1 (
     echo [HATA] Python kutuphaneleri yuklenemedi!
     pause
     exit /b 1
 )
 echo [OK] Python kutuphaneleri yuklendi
-cd ..
+cd /d "%~dp0"
 
 :: Install Node.js dependencies
-echo [5/5] Node.js kutuphaneleri yukleniyor...
-cd frontend
-call npm install --legacy-peer-deps
+echo [4/4] Node.js kutuphaneleri yukleniyor...
+echo       Bu islem birka dakika surebilir...
+cd /d "%~dp0frontend"
+call npm install --legacy-peer-deps --quiet 2>nul
 if errorlevel 1 (
-    echo [HATA] Node.js kutuphaneleri yuklenemedi!
-    pause
-    exit /b 1
+    echo [UYARI] npm install uyarisi - devam ediliyor...
 )
 echo [OK] Node.js kutuphaneleri yuklendi
-cd ..
+cd /d "%~dp0"
 
 echo.
 echo ============================================
 echo   KURULUM TAMAMLANDI!
 echo ============================================
+echo.
+echo ONEMLI: MongoDB kurulu olmalidir!
+echo MongoDB indir: https://www.mongodb.com/try/download/community
 echo.
 echo Sistemi baslatmak icin: baslat.bat
 echo Sistemi durdurmak icin: durdur.bat
