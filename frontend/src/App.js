@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import './App.css';
+import { LanguageProvider, useLanguage } from './LanguageContext';
 import {
   Camera, Play, Square, Settings, Activity, Car, Building2,
   AlertTriangle, CheckCircle, XCircle, RefreshCw, Wifi, WifiOff,
   Cpu, HardDrive, Monitor, Clock, ChevronDown, ChevronUp,
   Plus, Trash2, Edit, Eye, BarChart3, List, Grid, Maximize2,
-  Shield, ShieldAlert, ShieldCheck, Gauge, Zap, Server
+  Shield, ShieldAlert, ShieldCheck, Gauge, Zap, Server, Globe
 } from 'lucide-react';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL || '';
@@ -72,21 +73,7 @@ const StatCard = ({ icon: Icon, label, value, subValue, color = 'blue' }) => {
 };
 
 // Camera Feed Component
-const CameraFeed = ({ camera, onEdit, onDelete }) => {
-  const [frame, setFrame] = useState(null);
-  const frameRef = useRef(null);
-
-  useEffect(() => {
-    if (camera?.runtime_status === 'connected') {
-      const interval = setInterval(() => {
-        // In production, fetch actual frame from API
-        // For now, show placeholder
-        setFrame(`${API_URL}/api/cameras/${camera.id}/frame?t=${Date.now()}`);
-      }, 1000);
-      return () => clearInterval(interval);
-    }
-  }, [camera]);
-
+const CameraFeed = ({ camera, onEdit, onDelete, t }) => {
   const statusColor = {
     connected: 'border-green-500',
     disconnected: 'border-gray-600',
@@ -104,7 +91,7 @@ const CameraFeed = ({ camera, onEdit, onDelete }) => {
           <span className={`px-1.5 py-0.5 rounded text-xs ${
             camera?.camera_type === 'entry' ? 'bg-green-500/20 text-green-400' : 'bg-blue-500/20 text-blue-400'
           }`}>
-            {camera?.camera_type?.toUpperCase()}
+            {camera?.camera_type === 'entry' ? t('camera.entry', 'ENTRY') : t('camera.exit', 'EXIT')}
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -118,14 +105,14 @@ const CameraFeed = ({ camera, onEdit, onDelete }) => {
           <div className="w-full h-full bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center">
             <div className="text-center">
               <Camera className="w-12 h-12 text-slate-600 mx-auto mb-2" />
-              <p className="text-slate-500 text-sm">Live Feed Active</p>
-              <p className="text-slate-600 text-xs mt-1">Frame #{camera?.frame_count || 0}</p>
+              <p className="text-slate-500 text-sm">{t('camera.liveFeed', 'Live Feed Active')}</p>
+              <p className="text-slate-600 text-xs mt-1">{t('camera.frame', 'Frame')} #{camera?.frame_count || 0}</p>
             </div>
           </div>
         ) : (
           <div className="text-center">
             <WifiOff className="w-12 h-12 text-slate-600 mx-auto mb-2" />
-            <p className="text-slate-500 text-sm">Camera Disconnected</p>
+            <p className="text-slate-500 text-sm">{t('camera.disconnected', 'Camera Disconnected')}</p>
           </div>
         )}
 
@@ -168,7 +155,7 @@ const CameraFeed = ({ camera, onEdit, onDelete }) => {
 };
 
 // Log Bar Component
-const LogBar = ({ logs }) => {
+const LogBar = ({ logs, t }) => {
   const scrollRef = useRef(null);
 
   useEffect(() => {
@@ -180,12 +167,12 @@ const LogBar = ({ logs }) => {
   return (
     <div className="log-bar h-32 overflow-hidden">
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-800">
-        <span className="text-xs font-medium text-slate-400">System Logs</span>
+        <span className="text-xs font-medium text-slate-400">{t('log.systemLogs', 'System Logs')}</span>
         <Activity className="w-3 h-3 text-green-400 animate-pulse" />
       </div>
       <div ref={scrollRef} className="h-[calc(100%-32px)] overflow-y-auto">
         {logs.length === 0 ? (
-          <div className="text-center py-4 text-slate-600 text-xs">No logs yet...</div>
+          <div className="text-center py-4 text-slate-600 text-xs">{t('log.noSystemLogs', 'No logs yet...')}</div>
         ) : (
           logs.map((log, idx) => (
             <div key={idx} className={`log-entry ${log.level}`}>
@@ -200,49 +187,78 @@ const LogBar = ({ logs }) => {
 };
 
 // Settings Panel Component
-const SettingsPanel = ({ settings, hardware, onUpdateSettings, onClose }) => {
+const SettingsPanel = ({ settings, hardware, onUpdateSettings, onClose, t, currentLanguage, availableLanguages, changeLanguage }) => {
   const [localSettings, setLocalSettings] = useState(settings || {});
+  const [selectedLang, setSelectedLang] = useState(currentLanguage);
 
   const performanceModes = [
-    { value: 'low_end', label: 'Low-End Mode', desc: 'Intel i3 / No GPU - Maximum CPU optimization' },
-    { value: 'balanced', label: 'Balanced Mode', desc: 'Moderate performance' },
-    { value: 'high', label: 'High Performance', desc: 'GPU Enabled - Maximum speed' },
+    { value: 'low_end', label: t('settings.lowEnd', 'Low-End Mode'), desc: t('settings.lowEndDesc', 'Intel i3 / No GPU - Maximum CPU optimization') },
+    { value: 'balanced', label: t('settings.balanced', 'Balanced Mode'), desc: t('settings.balancedDesc', 'Moderate performance') },
+    { value: 'high', label: t('settings.highPerformance', 'High Performance'), desc: t('settings.highPerformanceDesc', 'GPU Enabled - Maximum speed') },
   ];
 
   const handleSave = async () => {
     await onUpdateSettings(localSettings);
+    if (selectedLang !== currentLanguage) {
+      changeLanguage(selectedLang);
+    }
     onClose?.();
   };
 
   return (
     <div className="space-y-6">
+      {/* Language Selection */}
+      <div className="card">
+        <div className="card-header">
+          <h3 className="font-semibold flex items-center gap-2">
+            <Globe className="w-5 h-5 text-green-400" />
+            {t('settings.language', 'Language')}
+          </h3>
+        </div>
+        <div>
+          <label className="text-sm text-slate-500">{t('settings.selectLanguage', 'Select Language')}</label>
+          <select
+            value={selectedLang}
+            onChange={(e) => setSelectedLang(e.target.value)}
+            className="select w-full mt-1"
+            data-testid="language-select"
+          >
+            {availableLanguages.map((lang) => (
+              <option key={lang.code} value={lang.code}>
+                {lang.native_name} ({lang.name})
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       {/* Hardware Info */}
       <div className="card">
         <div className="card-header">
           <h3 className="font-semibold flex items-center gap-2">
             <Cpu className="w-5 h-5 text-blue-400" />
-            Hardware Detection
+            {t('settings.hardware', 'Hardware Detection')}
           </h3>
         </div>
         <div className="grid grid-cols-2 gap-4 text-sm">
           <div>
-            <p className="text-slate-500">CPU</p>
+            <p className="text-slate-500">{t('settings.cpu', 'CPU')}</p>
             <p className="font-medium">{hardware?.cpu?.name || 'Unknown'}</p>
-            <p className="text-slate-600 text-xs">{hardware?.cpu?.cores} cores / {hardware?.cpu?.threads} threads</p>
+            <p className="text-slate-600 text-xs">{hardware?.cpu?.cores} {t('settings.cores', 'cores')} / {hardware?.cpu?.threads} {t('settings.threads', 'threads')}</p>
           </div>
           <div>
-            <p className="text-slate-500">RAM</p>
+            <p className="text-slate-500">{t('settings.ram', 'RAM')}</p>
             <p className="font-medium">{hardware?.ram_gb || 0} GB</p>
           </div>
           <div>
-            <p className="text-slate-500">GPU</p>
-            <p className="font-medium">{hardware?.gpu?.name || 'Not detected'}</p>
+            <p className="text-slate-500">{t('settings.gpu', 'GPU')}</p>
+            <p className="font-medium">{hardware?.gpu?.name || t('settings.notDetected', 'Not detected')}</p>
             {hardware?.gpu?.cuda_available && (
-              <p className="text-green-400 text-xs">CUDA Available</p>
+              <p className="text-green-400 text-xs">{t('settings.cudaAvailable', 'CUDA Available')}</p>
             )}
           </div>
           <div>
-            <p className="text-slate-500">Recommended Mode</p>
+            <p className="text-slate-500">{t('settings.recommendedMode', 'Recommended Mode')}</p>
             <p className="font-medium capitalize">{hardware?.recommended_mode?.replace('_', ' ')}</p>
           </div>
         </div>
@@ -253,7 +269,7 @@ const SettingsPanel = ({ settings, hardware, onUpdateSettings, onClose }) => {
         <div className="card-header">
           <h3 className="font-semibold flex items-center gap-2">
             <Gauge className="w-5 h-5 text-yellow-400" />
-            Performance Mode
+            {t('settings.performanceMode', 'Performance Mode')}
           </h3>
         </div>
         <div className="space-y-2">
@@ -292,12 +308,12 @@ const SettingsPanel = ({ settings, hardware, onUpdateSettings, onClose }) => {
         <div className="card-header">
           <h3 className="font-semibold flex items-center gap-2">
             <Shield className="w-5 h-5 text-green-400" />
-            Gate Control
+            {t('settings.gateControl', 'Gate Control')}
           </h3>
         </div>
         <div className="space-y-4">
           <label className="flex items-center justify-between">
-            <span>Auto Gate Trigger</span>
+            <span>{t('settings.autoGateTrigger', 'Auto Gate Trigger')}</span>
             <input
               type="checkbox"
               checked={localSettings.auto_gate_trigger}
@@ -306,7 +322,7 @@ const SettingsPanel = ({ settings, hardware, onUpdateSettings, onClose }) => {
             />
           </label>
           <div>
-            <label className="text-sm text-slate-500">Gate API URL (Optional)</label>
+            <label className="text-sm text-slate-500">{t('settings.gateApiUrl', 'Gate API URL (Optional)')}</label>
             <input
               type="text"
               value={localSettings.gate_api_url || ''}
@@ -321,10 +337,10 @@ const SettingsPanel = ({ settings, hardware, onUpdateSettings, onClose }) => {
       {/* Save Button */}
       <div className="flex justify-end gap-3">
         <button onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg hover:bg-slate-600">
-          Cancel
+          {t('button.cancel', 'Cancel')}
         </button>
         <button onClick={handleSave} className="btn-primary" data-testid="save-settings-btn">
-          Save Settings
+          {t('button.save', 'Save')}
         </button>
       </div>
     </div>
@@ -332,7 +348,7 @@ const SettingsPanel = ({ settings, hardware, onUpdateSettings, onClose }) => {
 };
 
 // Add Camera Modal
-const AddCameraModal = ({ onAdd, onClose }) => {
+const AddCameraModal = ({ onAdd, onClose, t }) => {
   const [form, setForm] = useState({
     name: '',
     source: '',
@@ -350,23 +366,23 @@ const AddCameraModal = ({ onAdd, onClose }) => {
       <div className="modal-content w-full max-w-md" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
           <Camera className="w-5 h-5 text-blue-400" />
-          Add Camera
+          {t('camera.add', 'Add Camera')}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-sm text-slate-400">Camera Name</label>
+            <label className="text-sm text-slate-400">{t('camera.name', 'Camera Name')}</label>
             <input
               type="text"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="e.g., Main Entrance"
+              placeholder={t('camera.name', 'e.g., Main Entrance')}
               className="input mt-1"
               required
               data-testid="camera-name-input"
             />
           </div>
           <div>
-            <label className="text-sm text-slate-400">Source</label>
+            <label className="text-sm text-slate-400">{t('camera.source', 'Source')}</label>
             <input
               type="text"
               value={form.source}
@@ -377,27 +393,27 @@ const AddCameraModal = ({ onAdd, onClose }) => {
               data-testid="camera-source-input"
             />
             <p className="text-xs text-slate-600 mt-1">
-              Device index (0, 1), RTSP URL, or video file path
+              {t('camera.sourceHelp', 'Device index (0, 1), RTSP URL, or video file path')}
             </p>
           </div>
           <div>
-            <label className="text-sm text-slate-400">Camera Type</label>
+            <label className="text-sm text-slate-400">{t('camera.type', 'Camera Type')}</label>
             <select
               value={form.camera_type}
               onChange={(e) => setForm({ ...form, camera_type: e.target.value })}
               className="select w-full mt-1"
               data-testid="camera-type-select"
             >
-              <option value="entry">Entry (Priority)</option>
-              <option value="exit">Exit</option>
+              <option value="entry">{t('camera.entry', 'Entry (Priority)')}</option>
+              <option value="exit">{t('camera.exit', 'Exit')}</option>
             </select>
           </div>
           <div className="flex justify-end gap-3 pt-4">
             <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg">
-              Cancel
+              {t('button.cancel', 'Cancel')}
             </button>
             <button type="submit" className="btn-primary" data-testid="add-camera-btn">
-              Add Camera
+              {t('button.add', 'Add')}
             </button>
           </div>
         </form>
@@ -407,7 +423,7 @@ const AddCameraModal = ({ onAdd, onClose }) => {
 };
 
 // Add Apartment Modal
-const AddApartmentModal = ({ onAdd, onClose }) => {
+const AddApartmentModal = ({ onAdd, onClose, t }) => {
   const [form, setForm] = useState({
     block: '',
     number: '',
@@ -426,12 +442,12 @@ const AddApartmentModal = ({ onAdd, onClose }) => {
       <div className="modal-content w-full max-w-md" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
           <Building2 className="w-5 h-5 text-purple-400" />
-          Add Apartment
+          {t('apartment.add', 'Add Apartment')}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-sm text-slate-400">Block</label>
+              <label className="text-sm text-slate-400">{t('apartment.block', 'Block')}</label>
               <input
                 type="text"
                 value={form.block}
@@ -443,7 +459,7 @@ const AddApartmentModal = ({ onAdd, onClose }) => {
               />
             </div>
             <div>
-              <label className="text-sm text-slate-400">Number</label>
+              <label className="text-sm text-slate-400">{t('apartment.number', 'Number')}</label>
               <input
                 type="text"
                 value={form.number}
@@ -456,19 +472,19 @@ const AddApartmentModal = ({ onAdd, onClose }) => {
             </div>
           </div>
           <div>
-            <label className="text-sm text-slate-400">Owner Name</label>
+            <label className="text-sm text-slate-400">{t('apartment.owner', 'Owner Name')}</label>
             <input
               type="text"
               value={form.owner_name}
               onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
-              placeholder="Full Name"
+              placeholder={t('apartment.owner', 'Full Name')}
               className="input mt-1"
               required
               data-testid="apartment-owner-input"
             />
           </div>
           <div>
-            <label className="text-sm text-slate-400">Phone (Optional)</label>
+            <label className="text-sm text-slate-400">{t('apartment.phone', 'Phone')} ({t('button.cancel', 'Optional')})</label>
             <input
               type="text"
               value={form.phone}
@@ -478,7 +494,7 @@ const AddApartmentModal = ({ onAdd, onClose }) => {
             />
           </div>
           <div>
-            <label className="text-sm text-slate-400">Vehicle Quota</label>
+            <label className="text-sm text-slate-400">{t('apartment.quota', 'Vehicle Quota')}</label>
             <input
               type="number"
               min="1"
@@ -491,10 +507,10 @@ const AddApartmentModal = ({ onAdd, onClose }) => {
           </div>
           <div className="flex justify-end gap-3 pt-4">
             <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg">
-              Cancel
+              {t('button.cancel', 'Cancel')}
             </button>
             <button type="submit" className="btn-primary" data-testid="add-apartment-btn">
-              Add Apartment
+              {t('button.add', 'Add')}
             </button>
           </div>
         </form>
@@ -504,7 +520,7 @@ const AddApartmentModal = ({ onAdd, onClose }) => {
 };
 
 // Add Vehicle Modal
-const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
+const AddVehicleModal = ({ apartments, onAdd, onClose, t }) => {
   const [form, setForm] = useState({
     plate: '',
     apartment_id: '',
@@ -523,7 +539,7 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
       const res = await api.post('/api/vehicles/validate-plate', { plate });
       setValidationResult(res.data);
     } catch (err) {
-      setValidationResult({ is_valid: false, error: 'Validation failed' });
+      setValidationResult({ is_valid: false, error: t('vehicle.invalidFormat', 'Validation failed') });
     }
   };
 
@@ -539,11 +555,11 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
       <div className="modal-content w-full max-w-md" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
           <Car className="w-5 h-5 text-green-400" />
-          Add Vehicle
+          {t('vehicle.add', 'Add Vehicle')}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-sm text-slate-400">License Plate</label>
+            <label className="text-sm text-slate-400">{t('vehicle.plate', 'License Plate')}</label>
             <input
               type="text"
               value={form.plate}
@@ -561,7 +577,7 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
                 {validationResult.is_valid ? (
                   <span className="flex items-center gap-1">
                     <CheckCircle className="w-4 h-4" />
-                    Valid: {validationResult.normalized} ({validationResult.city_name})
+                    {t('plate.valid', 'Valid')}: {validationResult.normalized} ({validationResult.city_name})
                   </span>
                 ) : (
                   <span className="flex items-center gap-1">
@@ -573,7 +589,7 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
             )}
           </div>
           <div>
-            <label className="text-sm text-slate-400">Apartment</label>
+            <label className="text-sm text-slate-400">{t('vehicle.apartment', 'Apartment')}</label>
             <select
               value={form.apartment_id}
               onChange={(e) => setForm({ ...form, apartment_id: e.target.value })}
@@ -581,7 +597,7 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
               required
               data-testid="vehicle-apartment-select"
             >
-              <option value="">Select Apartment</option>
+              <option value="">{t('vehicle.selectApartment', 'Select Apartment')}</option>
               {apartments.map((apt) => (
                 <option key={apt.id} value={apt.id}>
                   {apt.block}-{apt.number} ({apt.owner_name})
@@ -591,7 +607,7 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="text-sm text-slate-400">Brand</label>
+              <label className="text-sm text-slate-400">{t('vehicle.brand', 'Brand')}</label>
               <input
                 type="text"
                 value={form.brand}
@@ -601,7 +617,7 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
               />
             </div>
             <div>
-              <label className="text-sm text-slate-400">Model</label>
+              <label className="text-sm text-slate-400">{t('vehicle.model', 'Model')}</label>
               <input
                 type="text"
                 value={form.model}
@@ -611,19 +627,19 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
               />
             </div>
             <div>
-              <label className="text-sm text-slate-400">Color</label>
+              <label className="text-sm text-slate-400">{t('vehicle.color', 'Color')}</label>
               <input
                 type="text"
                 value={form.color}
                 onChange={(e) => setForm({ ...form, color: e.target.value })}
-                placeholder="White"
+                placeholder={t('vehicle.color', 'White')}
                 className="input mt-1"
               />
             </div>
           </div>
           <div className="flex justify-end gap-3 pt-4">
             <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg">
-              Cancel
+              {t('button.cancel', 'Cancel')}
             </button>
             <button 
               type="submit" 
@@ -631,7 +647,7 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
               disabled={!validationResult?.is_valid}
               data-testid="add-vehicle-btn"
             >
-              Add Vehicle
+              {t('button.add', 'Add')}
             </button>
           </div>
         </form>
@@ -641,7 +657,7 @@ const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
 };
 
 // Test Plate Modal
-const TestPlateModal = ({ onTest, onClose }) => {
+const TestPlateModal = ({ onTest, onClose, t }) => {
   const [plate, setPlate] = useState('');
   const [cameraType, setCameraType] = useState('entry');
   const [result, setResult] = useState(null);
@@ -659,11 +675,11 @@ const TestPlateModal = ({ onTest, onClose }) => {
       <div className="modal-content w-full max-w-md" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
           <Zap className="w-5 h-5 text-yellow-400" />
-          Test Plate Recognition
+          {t('test.title', 'Test Plate Recognition')}
         </h2>
         <div className="space-y-4">
           <div>
-            <label className="text-sm text-slate-400">Enter Plate</label>
+            <label className="text-sm text-slate-400">{t('test.enterPlate', 'Enter Plate')}</label>
             <input
               type="text"
               value={plate}
@@ -674,14 +690,14 @@ const TestPlateModal = ({ onTest, onClose }) => {
             />
           </div>
           <div>
-            <label className="text-sm text-slate-400">Simulate Camera Type</label>
+            <label className="text-sm text-slate-400">{t('test.simulateCamera', 'Simulate Camera Type')}</label>
             <select
               value={cameraType}
               onChange={(e) => setCameraType(e.target.value)}
               className="select w-full mt-1"
             >
-              <option value="entry">Entry Camera</option>
-              <option value="exit">Exit Camera</option>
+              <option value="entry">{t('test.entryCamera', 'Entry Camera')}</option>
+              <option value="exit">{t('test.exitCamera', 'Exit Camera')}</option>
             </select>
           </div>
           <button
@@ -690,7 +706,7 @@ const TestPlateModal = ({ onTest, onClose }) => {
             className="btn-primary w-full"
             data-testid="simulate-plate-btn"
           >
-            {loading ? 'Testing...' : 'Simulate Detection'}
+            {loading ? t('test.testing', 'Testing...') : t('test.simulate', 'Simulate Detection')}
           </button>
 
           {result && (
@@ -705,7 +721,7 @@ const TestPlateModal = ({ onTest, onClose }) => {
                       ) : (
                         <ShieldAlert className="w-5 h-5 text-red-400" />
                       )}
-                      <span>{result.result?.is_authorized ? 'Authorized' : 'Not Authorized'}</span>
+                      <span>{result.result?.is_authorized ? t('test.authorized', 'Authorized') : t('test.notAuthorized', 'Not Authorized')}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       {result.result?.gate_triggered ? (
@@ -713,14 +729,14 @@ const TestPlateModal = ({ onTest, onClose }) => {
                       ) : (
                         <XCircle className="w-5 h-5 text-slate-400" />
                       )}
-                      <span>{result.result?.gate_triggered ? 'Gate Opened' : 'Gate Closed'}</span>
+                      <span>{result.result?.gate_triggered ? t('test.gateOpened', 'Gate Opened') : t('test.gateClosed', 'Gate Closed')}</span>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="text-red-400 flex items-center gap-2">
                   <XCircle className="w-5 h-5" />
-                  {result.error || 'Invalid plate format'}
+                  {result.error || t('vehicle.invalidFormat', 'Invalid plate format')}
                 </div>
               )}
             </div>
@@ -728,7 +744,7 @@ const TestPlateModal = ({ onTest, onClose }) => {
         </div>
         <div className="flex justify-end mt-4">
           <button onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg">
-            Close
+            {t('test.close', 'Close')}
           </button>
         </div>
       </div>
@@ -736,9 +752,11 @@ const TestPlateModal = ({ onTest, onClose }) => {
   );
 };
 
-// ==================== MAIN APP ====================
+// ==================== MAIN APP CONTENT ====================
 
-function App() {
+function AppContent() {
+  const { t, currentLanguage, availableLanguages, changeLanguage } = useLanguage();
+  
   // State
   const [activeTab, setActiveTab] = useState('dashboard');
   const [dashboard, setDashboard] = useState(null);
@@ -750,7 +768,7 @@ function App() {
   const [logs, setLogs] = useState([]);
   const [plateLogs, setPlateLogs] = useState([]);
   const [engineRunning, setEngineRunning] = useState(false);
-  const [cameraLayout, setCameraLayout] = useState(2); // 1, 2, or 4
+  const [cameraLayout, setCameraLayout] = useState(2);
 
   // Modals
   const [showSettings, setShowSettings] = useState(false);
@@ -855,7 +873,7 @@ function App() {
   };
 
   const deleteCamera = async (id) => {
-    if (!window.confirm('Delete this camera?')) return;
+    if (!window.confirm(t('msg.confirmDelete', 'Delete this camera?'))) return;
     try {
       await api.delete(`/api/cameras/${id}`);
       fetchCameras();
@@ -875,7 +893,7 @@ function App() {
   };
 
   const deleteApartment = async (id) => {
-    if (!window.confirm('Delete this apartment and all vehicles?')) return;
+    if (!window.confirm(t('apartment.deleteConfirm', 'Delete this apartment and all vehicles?'))) return;
     try {
       await api.delete(`/api/apartments/${id}`);
       fetchApartments();
@@ -891,12 +909,12 @@ function App() {
       fetchVehicles();
       setShowAddVehicle(false);
     } catch (err) {
-      alert(err.response?.data?.detail || 'Failed to add vehicle');
+      alert(err.response?.data?.detail || t('msg.error', 'Failed to add vehicle'));
     }
   };
 
   const deleteVehicle = async (id) => {
-    if (!window.confirm('Delete this vehicle?')) return;
+    if (!window.confirm(t('vehicle.deleteConfirm', 'Delete this vehicle?'))) return;
     try {
       await api.delete(`/api/vehicles/${id}`);
       fetchVehicles();
@@ -972,11 +990,11 @@ function App() {
 
   // Navigation tabs
   const tabs = [
-    { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-    { id: 'cameras', label: 'Cameras', icon: Camera },
-    { id: 'apartments', label: 'Apartments', icon: Building2 },
-    { id: 'vehicles', label: 'Vehicles', icon: Car },
-    { id: 'logs', label: 'Logs', icon: List },
+    { id: 'dashboard', label: t('nav.dashboard', 'Dashboard'), icon: BarChart3 },
+    { id: 'cameras', label: t('nav.cameras', 'Cameras'), icon: Camera },
+    { id: 'apartments', label: t('nav.apartments', 'Apartments'), icon: Building2 },
+    { id: 'vehicles', label: t('nav.vehicles', 'Vehicles'), icon: Car },
+    { id: 'logs', label: t('nav.logs', 'Logs'), icon: List },
   ];
 
   return (
@@ -989,8 +1007,8 @@ function App() {
               <Car className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="font-bold text-lg">Turkish LPR System</h1>
-              <p className="text-xs text-slate-500">License Plate Recognition</p>
+              <h1 className="font-bold text-lg">{t('app.title', 'Turkish LPR System')}</h1>
+              <p className="text-xs text-slate-500">{t('app.subtitle', 'License Plate Recognition')}</p>
             </div>
           </div>
 
@@ -998,7 +1016,7 @@ function App() {
             {/* Engine Control */}
             <div className="flex items-center gap-2">
               <span className={`status-dot ${engineRunning ? 'healthy' : ''}`}></span>
-              <span className="text-sm">{engineRunning ? 'Running' : 'Stopped'}</span>
+              <span className="text-sm">{engineRunning ? t('status.running', 'Running') : t('status.stopped', 'Stopped')}</span>
               <button
                 onClick={engineRunning ? stopEngine : startEngine}
                 className={`p-2 rounded-lg ${
@@ -1061,27 +1079,27 @@ function App() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <StatCard
                 icon={Car}
-                label="Plates Today"
+                label={t('dashboard.platesToday', 'Plates Today')}
                 value={dashboard?.total_plates_today || 0}
                 color="blue"
               />
               <StatCard
                 icon={ShieldCheck}
-                label="Authorized"
+                label={t('dashboard.authorized', 'Authorized')}
                 value={dashboard?.authorized_entries || 0}
                 color="green"
               />
               <StatCard
                 icon={ShieldAlert}
-                label="Unauthorized"
+                label={t('dashboard.unauthorized', 'Unauthorized')}
                 value={dashboard?.unauthorized_attempts || 0}
                 color="red"
               />
               <StatCard
                 icon={Camera}
-                label="Active Cameras"
+                label={t('dashboard.activeCameras', 'Active Cameras')}
                 value={dashboard?.active_cameras || 0}
-                subValue={`of ${cameras.length} configured`}
+                subValue={`${cameras.length} ${t('dashboard.ofConfigured', 'configured')}`}
                 color="purple"
               />
             </div>
@@ -1091,37 +1109,37 @@ function App() {
               <div className="card-header">
                 <h3 className="font-semibold flex items-center gap-2">
                   <Server className="w-5 h-5 text-blue-400" />
-                  OCR Queue Status
+                  {t('dashboard.queueStatus', 'OCR Queue Status')}
                 </h3>
                 <StatusBadge status={dashboard?.system_health || 'healthy'} />
               </div>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
                 <div>
                   <p className="text-2xl font-bold">{dashboard?.queue_status?.queue_size || 0}</p>
-                  <p className="text-xs text-slate-500">Queue Size</p>
+                  <p className="text-xs text-slate-500">{t('dashboard.queueSize', 'Queue Size')}</p>
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{dashboard?.queue_status?.max_size || 20}</p>
-                  <p className="text-xs text-slate-500">Max Size</p>
+                  <p className="text-xs text-slate-500">{t('dashboard.maxSize', 'Max Size')}</p>
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{dashboard?.queue_status?.plates_processed || 0}</p>
-                  <p className="text-xs text-slate-500">Processed</p>
+                  <p className="text-xs text-slate-500">{t('dashboard.processed', 'Processed')}</p>
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{dashboard?.queue_status?.frames_dropped || 0}</p>
-                  <p className="text-xs text-slate-500">Dropped</p>
+                  <p className="text-xs text-slate-500">{t('dashboard.dropped', 'Dropped')}</p>
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{dashboard?.queue_status?.avg_processing_time_ms?.toFixed(0) || 0}ms</p>
-                  <p className="text-xs text-slate-500">Avg Time</p>
+                  <p className="text-xs text-slate-500">{t('dashboard.avgTime', 'Avg Time')}</p>
                 </div>
               </div>
             </div>
 
             {/* Camera Layout Selector */}
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Camera Feeds</h3>
+              <h3 className="font-semibold">{t('dashboard.cameraFeeds', 'Camera Feeds')}</h3>
               <div className="flex gap-1">
                 {[1, 2, 4].map((n) => (
                   <button
@@ -1148,17 +1166,18 @@ function App() {
                   camera={camera}
                   onEdit={() => {}}
                   onDelete={deleteCamera}
+                  t={t}
                 />
               ))}
               {cameras.length === 0 && (
                 <div className="col-span-full text-center py-12 text-slate-500">
                   <Camera className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>No cameras configured</p>
+                  <p>{t('dashboard.noCameras', 'No cameras configured')}</p>
                   <button
                     onClick={() => setShowAddCamera(true)}
                     className="btn-primary mt-4"
                   >
-                    Add Camera
+                    {t('camera.add', 'Add Camera')}
                   </button>
                 </div>
               )}
@@ -1170,14 +1189,14 @@ function App() {
         {activeTab === 'cameras' && (
           <div className="space-y-4 animate-slide-up">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold">Camera Management</h2>
+              <h2 className="text-xl font-bold">{t('camera.title', 'Camera Management')}</h2>
               <button
                 onClick={() => setShowAddCamera(true)}
                 className="btn-primary flex items-center gap-2"
                 data-testid="add-camera-modal-btn"
               >
                 <Plus className="w-4 h-4" />
-                Add Camera
+                {t('camera.add', 'Add Camera')}
               </button>
             </div>
 
@@ -1187,6 +1206,7 @@ function App() {
                   key={camera.id}
                   camera={camera}
                   onDelete={deleteCamera}
+                  t={t}
                 />
               ))}
             </div>
@@ -1197,14 +1217,14 @@ function App() {
         {activeTab === 'apartments' && (
           <div className="space-y-4 animate-slide-up">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold">Apartment Management</h2>
+              <h2 className="text-xl font-bold">{t('apartment.title', 'Apartment Management')}</h2>
               <button
                 onClick={() => setShowAddApartment(true)}
                 className="btn-primary flex items-center gap-2"
                 data-testid="add-apartment-modal-btn"
               >
                 <Plus className="w-4 h-4" />
-                Add Apartment
+                {t('apartment.add', 'Add Apartment')}
               </button>
             </div>
 
@@ -1225,10 +1245,10 @@ function App() {
                     </button>
                   </div>
                   <div className="text-sm space-y-1">
-                    <p><span className="text-slate-500">Owner:</span> {apt.owner_name}</p>
-                    <p><span className="text-slate-500">Phone:</span> {apt.phone || '-'}</p>
+                    <p><span className="text-slate-500">{t('apartment.owner', 'Owner')}:</span> {apt.owner_name}</p>
+                    <p><span className="text-slate-500">{t('apartment.phone', 'Phone')}:</span> {apt.phone || '-'}</p>
                     <p>
-                      <span className="text-slate-500">Vehicles:</span>{' '}
+                      <span className="text-slate-500">{t('apartment.vehicles', 'Vehicles')}:</span>{' '}
                       <span className={apt.vehicle_count >= apt.vehicle_quota ? 'text-red-400' : 'text-green-400'}>
                         {apt.vehicle_count || 0}/{apt.vehicle_quota}
                       </span>
@@ -1244,14 +1264,14 @@ function App() {
         {activeTab === 'vehicles' && (
           <div className="space-y-4 animate-slide-up">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold">Vehicle Management</h2>
+              <h2 className="text-xl font-bold">{t('vehicle.title', 'Vehicle Management')}</h2>
               <button
                 onClick={() => setShowAddVehicle(true)}
                 className="btn-primary flex items-center gap-2"
                 data-testid="add-vehicle-modal-btn"
               >
                 <Plus className="w-4 h-4" />
-                Add Vehicle
+                {t('vehicle.add', 'Add Vehicle')}
               </button>
             </div>
 
@@ -1259,11 +1279,11 @@ function App() {
               <table className="w-full text-sm">
                 <thead className="bg-slate-800">
                   <tr>
-                    <th className="text-left p-3">Plate</th>
-                    <th className="text-left p-3">Apartment</th>
-                    <th className="text-left p-3">Vehicle</th>
-                    <th className="text-left p-3">Status</th>
-                    <th className="text-right p-3">Actions</th>
+                    <th className="text-left p-3">{t('vehicle.plate', 'Plate')}</th>
+                    <th className="text-left p-3">{t('vehicle.apartment', 'Apartment')}</th>
+                    <th className="text-left p-3">{t('vehicle.model', 'Vehicle')}</th>
+                    <th className="text-left p-3">{t('vehicle.status', 'Status')}</th>
+                    <th className="text-right p-3">{t('vehicle.actions', 'Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1293,7 +1313,7 @@ function App() {
               {vehicles.length === 0 && (
                 <div className="text-center py-8 text-slate-500">
                   <Car className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>No vehicles registered</p>
+                  <p>{t('vehicle.noVehicles', 'No vehicles registered')}</p>
                 </div>
               )}
             </div>
@@ -1303,18 +1323,18 @@ function App() {
         {/* Logs Tab */}
         {activeTab === 'logs' && (
           <div className="space-y-4 animate-slide-up">
-            <h2 className="text-xl font-bold">Plate Detection Logs</h2>
+            <h2 className="text-xl font-bold">{t('log.title', 'Plate Detection Logs')}</h2>
 
             <div className="card overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-slate-800">
                   <tr>
-                    <th className="text-left p-3">Time</th>
-                    <th className="text-left p-3">Plate</th>
-                    <th className="text-left p-3">Camera</th>
-                    <th className="text-left p-3">Type</th>
-                    <th className="text-left p-3">Auth</th>
-                    <th className="text-left p-3">Gate</th>
+                    <th className="text-left p-3">{t('log.time', 'Time')}</th>
+                    <th className="text-left p-3">{t('log.plate', 'Plate')}</th>
+                    <th className="text-left p-3">{t('log.camera', 'Camera')}</th>
+                    <th className="text-left p-3">{t('log.type', 'Type')}</th>
+                    <th className="text-left p-3">{t('log.auth', 'Auth')}</th>
+                    <th className="text-left p-3">{t('log.gate', 'Gate')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1331,7 +1351,7 @@ function App() {
                         <span className={`px-2 py-0.5 rounded text-xs ${
                           log.camera_type === 'entry' ? 'bg-green-500/20 text-green-400' : 'bg-blue-500/20 text-blue-400'
                         }`}>
-                          {log.camera_type}
+                          {log.camera_type === 'entry' ? t('camera.entry', 'entry') : t('camera.exit', 'exit')}
                         </span>
                       </td>
                       <td className="p-3">
@@ -1355,7 +1375,7 @@ function App() {
               {plateLogs.length === 0 && (
                 <div className="text-center py-8 text-slate-500">
                   <List className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>No plate detections yet</p>
+                  <p>{t('log.noLogs', 'No plate detections yet')}</p>
                 </div>
               )}
             </div>
@@ -1364,7 +1384,7 @@ function App() {
       </main>
 
       {/* Log Bar */}
-      <LogBar logs={logs} />
+      <LogBar logs={logs} t={t} />
 
       {/* Modals */}
       {showSettings && (
@@ -1372,23 +1392,37 @@ function App() {
           <div className="modal-content w-full max-w-2xl" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               <Settings className="w-5 h-5 text-slate-400" />
-              System Settings
+              {t('settings.title', 'System Settings')}
             </h2>
             <SettingsPanel
               settings={settings}
               hardware={hardware}
               onUpdateSettings={updateSettings}
               onClose={() => setShowSettings(false)}
+              t={t}
+              currentLanguage={currentLanguage}
+              availableLanguages={availableLanguages}
+              changeLanguage={changeLanguage}
             />
           </div>
         </div>
       )}
 
-      {showAddCamera && <AddCameraModal onAdd={addCamera} onClose={() => setShowAddCamera(false)} />}
-      {showAddApartment && <AddApartmentModal onAdd={addApartment} onClose={() => setShowAddApartment(false)} />}
-      {showAddVehicle && <AddVehicleModal apartments={apartments} onAdd={addVehicle} onClose={() => setShowAddVehicle(false)} />}
-      {showTestPlate && <TestPlateModal onTest={testPlate} onClose={() => setShowTestPlate(false)} />}
+      {showAddCamera && <AddCameraModal onAdd={addCamera} onClose={() => setShowAddCamera(false)} t={t} />}
+      {showAddApartment && <AddApartmentModal onAdd={addApartment} onClose={() => setShowAddApartment(false)} t={t} />}
+      {showAddVehicle && <AddVehicleModal apartments={apartments} onAdd={addVehicle} onClose={() => setShowAddVehicle(false)} t={t} />}
+      {showTestPlate && <TestPlateModal onTest={testPlate} onClose={() => setShowTestPlate(false)} t={t} />}
     </div>
+  );
+}
+
+// ==================== MAIN APP ====================
+
+function App() {
+  return (
+    <LanguageProvider>
+      <AppContent />
+    </LanguageProvider>
   );
 }
 
