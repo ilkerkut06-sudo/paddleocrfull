@@ -52,6 +52,7 @@ from language_manager import get_language_manager, LanguageManager
 # Global state
 db = None
 lpr_engine: Optional[LPREngine] = None
+language_manager: Optional[LanguageManager] = None
 connected_websockets: List[WebSocket] = []
 system_logs: deque = deque(maxlen=100)  # Last 100 logs for real-time display
 
