@@ -444,7 +444,7 @@ class LPREngine:
     
     def _save_plate_log(self, processed: ProcessedPlate):
         """Save plate detection to database"""
-        if not self.db:
+        if self.db is None:
             return
         
         try:
