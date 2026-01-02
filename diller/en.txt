@@ -1,0 +1,172 @@
+# English Language File
+# Each line: key=value format
+# Empty lines and lines starting with # are ignored
+
+# General
+app.title=Turkish LPR System
+app.subtitle=License Plate Recognition
+app.version=Version 1.0.0
+
+# Status
+status.running=Running
+status.stopped=Stopped
+status.healthy=Healthy
+status.warning=Warning
+status.critical=Critical
+status.connected=Connected
+status.disconnected=Disconnected
+status.error=Error
+status.connecting=Connecting
+
+# Navigation
+nav.dashboard=Dashboard
+nav.cameras=Cameras
+nav.apartments=Apartments
+nav.vehicles=Vehicles
+nav.logs=Logs
+nav.settings=Settings
+
+# Dashboard
+dashboard.platesToday=Plates Today
+dashboard.authorized=Authorized
+dashboard.unauthorized=Unauthorized
+dashboard.activeCameras=Active Cameras
+dashboard.ofConfigured=configured
+dashboard.queueStatus=OCR Queue Status
+dashboard.queueSize=Queue Size
+dashboard.maxSize=Max Size
+dashboard.processed=Processed
+dashboard.dropped=Dropped
+dashboard.avgTime=Avg Time
+dashboard.cameraFeeds=Camera Feeds
+dashboard.noCameras=No cameras configured
+
+# Camera
+camera.title=Camera Management
+camera.add=Add Camera
+camera.edit=Edit
+camera.delete=Delete
+camera.name=Camera Name
+camera.source=Source
+camera.sourceHelp=Device index (0, 1), RTSP URL, or video file path
+camera.type=Camera Type
+camera.entry=Entry (Priority)
+camera.exit=Exit
+camera.priority=Priority
+camera.roi=Region of Interest (ROI)
+camera.liveFeed=Live Feed Active
+camera.frame=Frame
+camera.disconnected=Camera Disconnected
+camera.start=Start
+camera.stop=Stop
+
+# Apartments
+apartment.title=Apartment Management
+apartment.add=Add Apartment
+apartment.block=Block
+apartment.number=Number
+apartment.owner=Owner
+apartment.phone=Phone
+apartment.quota=Vehicle Quota
+apartment.vehicles=Vehicles
+apartment.deleteConfirm=Delete this apartment and all vehicles?
+
+# Vehicles
+vehicle.title=Vehicle Management
+vehicle.add=Add Vehicle
+vehicle.plate=Plate
+vehicle.apartment=Apartment
+vehicle.selectApartment=Select Apartment
+vehicle.brand=Brand
+vehicle.model=Model
+vehicle.color=Color
+vehicle.status=Status
+vehicle.actions=Actions
+vehicle.noVehicles=No vehicles registered
+vehicle.deleteConfirm=Delete this vehicle?
+vehicle.quotaExceeded=Vehicle quota exceeded for this apartment
+vehicle.alreadyRegistered=Plate already registered
+vehicle.invalidFormat=Invalid plate format
+
+# Plate Validation
+plate.valid=Valid
+plate.invalid=Invalid
+plate.city=City
+plate.format=Format: 34 ABC 1234
+
+# Logs
+log.title=Plate Detection Logs
+log.time=Time
+log.plate=Plate
+log.camera=Camera
+log.type=Type
+log.auth=Auth
+log.gate=Gate
+log.noLogs=No plate detections yet
+log.systemLogs=System Logs
+log.noSystemLogs=No logs yet...
+
+# Settings
+settings.title=System Settings
+settings.hardware=Hardware Detection
+settings.cpu=CPU
+settings.cores=cores
+settings.threads=threads
+settings.ram=RAM
+settings.gpu=GPU
+settings.notDetected=Not detected
+settings.cudaAvailable=CUDA Available
+settings.recommendedMode=Recommended Mode
+settings.performanceMode=Performance Mode
+settings.lowEnd=Low-End Mode
+settings.lowEndDesc=Intel i3 / No GPU - Maximum CPU optimization
+settings.balanced=Balanced Mode
+settings.balancedDesc=Moderate performance
+settings.highPerformance=High Performance
+settings.highPerformanceDesc=GPU Enabled - Maximum speed
+settings.gateControl=Gate Control
+settings.autoGateTrigger=Auto Gate Trigger
+settings.gateApiUrl=Gate API URL (Optional)
+settings.save=Save
+settings.cancel=Cancel
+settings.language=Language
+settings.selectLanguage=Select Language
+
+# Test Plate
+test.title=Test Plate Recognition
+test.enterPlate=Enter Plate
+test.simulateCamera=Simulate Camera Type
+test.entryCamera=Entry Camera
+test.exitCamera=Exit Camera
+test.simulate=Simulate Detection
+test.testing=Testing...
+test.authorized=Authorized
+test.notAuthorized=Not Authorized
+test.gateOpened=Gate Opened
+test.gateClosed=Gate Closed
+test.close=Close
+
+# Engine Control
+engine.start=Start
+engine.stop=Stop
+engine.starting=Starting...
+engine.stopping=Stopping...
+
+# General Buttons
+button.add=Add
+button.edit=Edit
+button.delete=Delete
+button.save=Save
+button.cancel=Cancel
+button.close=Close
+button.confirm=Confirm
+button.refresh=Refresh
+
+# Messages
+msg.success=Success
+msg.error=Error
+msg.loading=Loading...
+msg.confirmDelete=Are you sure you want to delete?
+msg.saved=Saved
+msg.deleted=Deleted
+msg.updated=Updated

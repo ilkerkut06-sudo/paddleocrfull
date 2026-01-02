@@ -1,0 +1,172 @@
+# Turkce Dil Dosyasi
+# Her satir: anahtar=deger formatinda
+# Bos satirlar ve # ile baslayan satirlar yoksayilir
+
+# Genel
+app.title=Turkiye Plaka Tanima Sistemi
+app.subtitle=Plaka Tanima
+app.version=Surum 1.0.0
+
+# Durum
+status.running=Calisiyor
+status.stopped=Durduruldu
+status.healthy=Saglikli
+status.warning=Uyari
+status.critical=Kritik
+status.connected=Bagli
+status.disconnected=Bagli Degil
+status.error=Hata
+status.connecting=Baglaniyor
+
+# Navigasyon
+nav.dashboard=Kontrol Paneli
+nav.cameras=Kameralar
+nav.apartments=Daireler
+nav.vehicles=Araclar
+nav.logs=Kayitlar
+nav.settings=Ayarlar
+
+# Dashboard
+dashboard.platesToday=Bugunun Plakalari
+dashboard.authorized=Yetkili
+dashboard.unauthorized=Yetkisiz
+dashboard.activeCameras=Aktif Kameralar
+dashboard.ofConfigured=yapilandirilmis
+dashboard.queueStatus=OCR Kuyruk Durumu
+dashboard.queueSize=Kuyruk Boyutu
+dashboard.maxSize=Maks Boyut
+dashboard.processed=Islenen
+dashboard.dropped=Dusuruldu
+dashboard.avgTime=Ort. Sure
+dashboard.cameraFeeds=Kamera Goruntumleri
+dashboard.noCameras=Yapilandirilmis kamera yok
+
+# Kamera
+camera.title=Kamera Yonetimi
+camera.add=Kamera Ekle
+camera.edit=Duzenle
+camera.delete=Sil
+camera.name=Kamera Adi
+camera.source=Kaynak
+camera.sourceHelp=Cihaz indeksi (0, 1), RTSP URL veya video dosya yolu
+camera.type=Kamera Tipi
+camera.entry=Giris (Oncelikli)
+camera.exit=Cikis
+camera.priority=Oncelik
+camera.roi=Ilgi Alani (ROI)
+camera.liveFeed=Canli Yayin Aktif
+camera.frame=Kare
+camera.disconnected=Kamera Bagli Degil
+camera.start=Baslat
+camera.stop=Durdur
+
+# Daireler
+apartment.title=Daire Yonetimi
+apartment.add=Daire Ekle
+apartment.block=Blok
+apartment.number=Numara
+apartment.owner=Sahibi
+apartment.phone=Telefon
+apartment.quota=Arac Kotasi
+apartment.vehicles=Araclar
+apartment.deleteConfirm=Bu daireyi ve tum araclarini silmek istiyor musunuz?
+
+# Araclar
+vehicle.title=Arac Yonetimi
+vehicle.add=Arac Ekle
+vehicle.plate=Plaka
+vehicle.apartment=Daire
+vehicle.selectApartment=Daire Secin
+vehicle.brand=Marka
+vehicle.model=Model
+vehicle.color=Renk
+vehicle.status=Durum
+vehicle.actions=Islemler
+vehicle.noVehicles=Kayitli arac yok
+vehicle.deleteConfirm=Bu araci silmek istiyor musunuz?
+vehicle.quotaExceeded=Bu daire icin arac kotasi asildi
+vehicle.alreadyRegistered=Plaka zaten kayitli
+vehicle.invalidFormat=Gecersiz plaka formati
+
+# Plaka Dogrulama
+plate.valid=Gecerli
+plate.invalid=Gecersiz
+plate.city=Sehir
+plate.format=Format: 34 ABC 1234
+
+# Kayitlar
+log.title=Plaka Tespit Kayitlari
+log.time=Zaman
+log.plate=Plaka
+log.camera=Kamera
+log.type=Tip
+log.auth=Yetki
+log.gate=Kapi
+log.noLogs=Henuz plaka tespiti yok
+log.systemLogs=Sistem Kayitlari
+log.noSystemLogs=Henuz kayit yok...
+
+# Ayarlar
+settings.title=Sistem Ayarlari
+settings.hardware=Donanim Tespiti
+settings.cpu=Islemci
+settings.cores=cekirdek
+settings.threads=is parcacigi
+settings.ram=RAM
+settings.gpu=Ekran Karti
+settings.notDetected=Tespit edilmedi
+settings.cudaAvailable=CUDA Kullanilabilir
+settings.recommendedMode=Onerilen Mod
+settings.performanceMode=Performans Modu
+settings.lowEnd=Dusuk Son Modu
+settings.lowEndDesc=Intel i3 / GPU Yok - Maksimum CPU optimizasyonu
+settings.balanced=Dengeli Mod
+settings.balancedDesc=Orta seviye performans
+settings.highPerformance=Yuksek Performans
+settings.highPerformanceDesc=GPU Aktif - Maksimum hiz
+settings.gateControl=Kapi Kontrolu
+settings.autoGateTrigger=Otomatik Kapi Tetikleme
+settings.gateApiUrl=Kapi API URL (Istege Bagli)
+settings.save=Kaydet
+settings.cancel=Iptal
+settings.language=Dil
+settings.selectLanguage=Dil Secin
+
+# Test Plaka
+test.title=Plaka Tanima Testi
+test.enterPlate=Plaka Girin
+test.simulateCamera=Kamera Tipi Simulasyonu
+test.entryCamera=Giris Kamerasi
+test.exitCamera=Cikis Kamerasi
+test.simulate=Simule Et
+test.testing=Test ediliyor...
+test.authorized=Yetkili
+test.notAuthorized=Yetkili Degil
+test.gateOpened=Kapi Acildi
+test.gateClosed=Kapi Kapali
+test.close=Kapat
+
+# Motor Kontrolu
+engine.start=Baslat
+engine.stop=Durdur
+engine.starting=Baslatiliyor...
+engine.stopping=Durduruluyor...
+
+# Genel Butonlar
+button.add=Ekle
+button.edit=Duzenle
+button.delete=Sil
+button.save=Kaydet
+button.cancel=Iptal
+button.close=Kapat
+button.confirm=Onayla
+button.refresh=Yenile
+
+# Mesajlar
+msg.success=Basarili
+msg.error=Hata
+msg.loading=Yukleniyor...
+msg.confirmDelete=Silmek istediginizden emin misiniz?
+msg.saved=Kaydedildi
+msg.deleted=Silindi
+msg.updated=Guncellendi
