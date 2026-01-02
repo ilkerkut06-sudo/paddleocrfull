@@ -219,6 +219,53 @@ async def get_hardware_info():
     """Get hardware detection results"""
     return HardwareDetector.get_hardware_summary()
 
+# ==================== LANGUAGE ====================
+
+@app.get("/api/languages")
+async def get_languages():
+    """Get available languages"""
+    return language_manager.get_available_languages()
+
+@app.get("/api/languages/{lang_code}")
+async def get_language_translations(lang_code: str):
+    """Get all translations for a language"""
+    translations = language_manager.get_translations(lang_code)
+    if not translations:
+        raise HTTPException(status_code=404, detail=f"Language '{lang_code}' not found")
+    return {
+        "code": lang_code,
+        "translations": translations
+    }
+
+@app.post("/api/languages/{lang_code}/reload")
+async def reload_languages(lang_code: str = None):
+    """Reload all language files"""
+    language_manager.reload_languages()
+    return {
+        "status": "reloaded",
+        "languages": language_manager.get_available_languages()
+    }
+
+@app.post("/api/languages/create")
+async def create_language(lang_code: str = Body(...), base_lang: str = Body("en")):
+    """Create a new language file based on existing one"""
+    success = language_manager.create_language(lang_code, base_lang)
+    if not success:
+        raise HTTPException(status_code=400, detail="Failed to create language")
+    return {
+        "status": "created",
+        "language": lang_code,
+        "languages": language_manager.get_available_languages()
+    }
+
+@app.put("/api/languages/{lang_code}/translation")
+async def update_translation(lang_code: str, key: str = Body(...), value: str = Body(...)):
+    """Add or update a single translation"""
+    success = language_manager.add_translation(lang_code, key, value)
+    if not success:
+        raise HTTPException(status_code=400, detail="Failed to update translation")
+    return {"status": "updated", "key": key, "value": value}
+
 # ==================== ENGINE CONTROL ====================
 
 @app.post("/api/engine/start")
