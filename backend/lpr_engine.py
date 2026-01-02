@@ -468,7 +468,7 @@ class LPREngine:
     
     def _log(self, level: str, message: str, source: str, details: Dict = None):
         """Log system event"""
-        if self.db:
+        if self.db is not None:
             try:
                 log_entry = {
                     'id': str(uuid.uuid4()),
