@@ -1,0 +1,1395 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import axios from 'axios';
+import './App.css';
+import {
+  Camera, Play, Square, Settings, Activity, Car, Building2,
+  AlertTriangle, CheckCircle, XCircle, RefreshCw, Wifi, WifiOff,
+  Cpu, HardDrive, Monitor, Clock, ChevronDown, ChevronUp,
+  Plus, Trash2, Edit, Eye, BarChart3, List, Grid, Maximize2,
+  Shield, ShieldAlert, ShieldCheck, Gauge, Zap, Server
+} from 'lucide-react';
+
+const API_URL = process.env.REACT_APP_BACKEND_URL || '';
+
+// API client
+const api = axios.create({
+  baseURL: API_URL,
+  timeout: 10000,
+});
+
+// ==================== COMPONENTS ====================
+
+// Status Badge Component
+const StatusBadge = ({ status }) => {
+  const colors = {
+    healthy: 'bg-green-500/20 text-green-400 border-green-500/30',
+    warning: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
+    critical: 'bg-red-500/20 text-red-400 border-red-500/30',
+    connected: 'bg-green-500/20 text-green-400 border-green-500/30',
+    disconnected: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
+    error: 'bg-red-500/20 text-red-400 border-red-500/30',
+    running: 'bg-green-500/20 text-green-400 border-green-500/30',
+    stopped: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
+  };
+
+  return (
+    <span className={`px-2 py-1 rounded-full text-xs font-medium border ${colors[status] || colors.disconnected}`}>
+      {status?.toUpperCase()}
+    </span>
+  );
+};
+
+// Stat Card Component
+const StatCard = ({ icon: Icon, label, value, subValue, color = 'blue' }) => {
+  const colors = {
+    blue: 'from-blue-500/20 to-blue-600/10 border-blue-500/30',
+    green: 'from-green-500/20 to-green-600/10 border-green-500/30',
+    red: 'from-red-500/20 to-red-600/10 border-red-500/30',
+    yellow: 'from-yellow-500/20 to-yellow-600/10 border-yellow-500/30',
+    purple: 'from-purple-500/20 to-purple-600/10 border-purple-500/30',
+  };
+
+  const iconColors = {
+    blue: 'text-blue-400',
+    green: 'text-green-400',
+    red: 'text-red-400',
+    yellow: 'text-yellow-400',
+    purple: 'text-purple-400',
+  };
+
+  return (
+    <div className={`bg-gradient-to-br ${colors[color]} border rounded-xl p-4`}>
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-gray-400 text-sm">{label}</p>
+          <p className="text-2xl font-bold mt-1">{value}</p>
+          {subValue && <p className="text-gray-500 text-xs mt-1">{subValue}</p>}
+        </div>
+        <Icon className={`w-10 h-10 ${iconColors[color]} opacity-80`} />
+      </div>
+    </div>
+  );
+};
+
+// Camera Feed Component
+const CameraFeed = ({ camera, onEdit, onDelete }) => {
+  const [frame, setFrame] = useState(null);
+  const frameRef = useRef(null);
+
+  useEffect(() => {
+    if (camera?.runtime_status === 'connected') {
+      const interval = setInterval(() => {
+        // In production, fetch actual frame from API
+        // For now, show placeholder
+        setFrame(`${API_URL}/api/cameras/${camera.id}/frame?t=${Date.now()}`);
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [camera]);
+
+  const statusColor = {
+    connected: 'border-green-500',
+    disconnected: 'border-gray-600',
+    error: 'border-red-500',
+    connecting: 'border-yellow-500',
+  };
+
+  return (
+    <div className={`camera-feed ${statusColor[camera?.runtime_status] || 'border-gray-600'} relative`}>
+      {/* Header */}
+      <div className="flex items-center justify-between p-2 bg-slate-800/80 border-b border-slate-700">
+        <div className="flex items-center gap-2">
+          <Camera className="w-4 h-4 text-blue-400" />
+          <span className="font-medium text-sm">{camera?.name}</span>
+          <span className={`px-1.5 py-0.5 rounded text-xs ${
+            camera?.camera_type === 'entry' ? 'bg-green-500/20 text-green-400' : 'bg-blue-500/20 text-blue-400'
+          }`}>
+            {camera?.camera_type?.toUpperCase()}
+          </span>
+        </div>
+        <div className="flex items-center gap-1">
+          <StatusBadge status={camera?.runtime_status || 'disconnected'} />
+        </div>
+      </div>
+
+      {/* Video Area */}
+      <div className="aspect-video bg-slate-900 flex items-center justify-center relative">
+        {camera?.runtime_status === 'connected' ? (
+          <div className="w-full h-full bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center">
+            <div className="text-center">
+              <Camera className="w-12 h-12 text-slate-600 mx-auto mb-2" />
+              <p className="text-slate-500 text-sm">Live Feed Active</p>
+              <p className="text-slate-600 text-xs mt-1">Frame #{camera?.frame_count || 0}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center">
+            <WifiOff className="w-12 h-12 text-slate-600 mx-auto mb-2" />
+            <p className="text-slate-500 text-sm">Camera Disconnected</p>
+          </div>
+        )}
+
+        {/* ROI Overlay */}
+        {camera?.roi?.enabled && (
+          <div 
+            className="roi-overlay"
+            style={{
+              left: `${(camera.roi.x / 800) * 100}%`,
+              top: `${(camera.roi.y / 480) * 100}%`,
+              width: `${(camera.roi.width / 800) * 100}%`,
+              height: `${(camera.roi.height / 480) * 100}%`,
+            }}
+          />
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="flex items-center justify-between p-2 bg-slate-800/80 border-t border-slate-700">
+        <span className="text-xs text-slate-500 mono">{camera?.source}</span>
+        <div className="flex gap-1">
+          <button
+            onClick={() => onEdit?.(camera)}
+            className="p-1 hover:bg-slate-700 rounded"
+            data-testid={`edit-camera-${camera?.id}`}
+          >
+            <Edit className="w-4 h-4 text-slate-400" />
+          </button>
+          <button
+            onClick={() => onDelete?.(camera?.id)}
+            className="p-1 hover:bg-red-500/20 rounded"
+            data-testid={`delete-camera-${camera?.id}`}
+          >
+            <Trash2 className="w-4 h-4 text-red-400" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Log Bar Component
+const LogBar = ({ logs }) => {
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [logs]);
+
+  return (
+    <div className="log-bar h-32 overflow-hidden">
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-800">
+        <span className="text-xs font-medium text-slate-400">System Logs</span>
+        <Activity className="w-3 h-3 text-green-400 animate-pulse" />
+      </div>
+      <div ref={scrollRef} className="h-[calc(100%-32px)] overflow-y-auto">
+        {logs.length === 0 ? (
+          <div className="text-center py-4 text-slate-600 text-xs">No logs yet...</div>
+        ) : (
+          logs.map((log, idx) => (
+            <div key={idx} className={`log-entry ${log.level}`}>
+              <span className="text-slate-500">[{new Date(log.timestamp).toLocaleTimeString()}]</span>
+              <span className="ml-2">{log.message}</span>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+
+// Settings Panel Component
+const SettingsPanel = ({ settings, hardware, onUpdateSettings, onClose }) => {
+  const [localSettings, setLocalSettings] = useState(settings || {});
+
+  const performanceModes = [
+    { value: 'low_end', label: 'Low-End Mode', desc: 'Intel i3 / No GPU - Maximum CPU optimization' },
+    { value: 'balanced', label: 'Balanced Mode', desc: 'Moderate performance' },
+    { value: 'high', label: 'High Performance', desc: 'GPU Enabled - Maximum speed' },
+  ];
+
+  const handleSave = async () => {
+    await onUpdateSettings(localSettings);
+    onClose?.();
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Hardware Info */}
+      <div className="card">
+        <div className="card-header">
+          <h3 className="font-semibold flex items-center gap-2">
+            <Cpu className="w-5 h-5 text-blue-400" />
+            Hardware Detection
+          </h3>
+        </div>
+        <div className="grid grid-cols-2 gap-4 text-sm">
+          <div>
+            <p className="text-slate-500">CPU</p>
+            <p className="font-medium">{hardware?.cpu?.name || 'Unknown'}</p>
+            <p className="text-slate-600 text-xs">{hardware?.cpu?.cores} cores / {hardware?.cpu?.threads} threads</p>
+          </div>
+          <div>
+            <p className="text-slate-500">RAM</p>
+            <p className="font-medium">{hardware?.ram_gb || 0} GB</p>
+          </div>
+          <div>
+            <p className="text-slate-500">GPU</p>
+            <p className="font-medium">{hardware?.gpu?.name || 'Not detected'}</p>
+            {hardware?.gpu?.cuda_available && (
+              <p className="text-green-400 text-xs">CUDA Available</p>
+            )}
+          </div>
+          <div>
+            <p className="text-slate-500">Recommended Mode</p>
+            <p className="font-medium capitalize">{hardware?.recommended_mode?.replace('_', ' ')}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Performance Mode */}
+      <div className="card">
+        <div className="card-header">
+          <h3 className="font-semibold flex items-center gap-2">
+            <Gauge className="w-5 h-5 text-yellow-400" />
+            Performance Mode
+          </h3>
+        </div>
+        <div className="space-y-2">
+          {performanceModes.map((mode) => (
+            <label
+              key={mode.value}
+              className={`flex items-center p-3 rounded-lg cursor-pointer transition ${
+                localSettings.performance_mode === mode.value
+                  ? 'bg-blue-500/20 border border-blue-500/50'
+                  : 'bg-slate-800 border border-slate-700 hover:border-slate-600'
+              } ${mode.value === 'high' && !hardware?.gpu?.cuda_available ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              <input
+                type="radio"
+                name="performance_mode"
+                value={mode.value}
+                checked={localSettings.performance_mode === mode.value}
+                onChange={(e) => setLocalSettings({ ...localSettings, performance_mode: e.target.value })}
+                disabled={mode.value === 'high' && !hardware?.gpu?.cuda_available}
+                className="sr-only"
+              />
+              <div className="flex-1">
+                <p className="font-medium">{mode.label}</p>
+                <p className="text-slate-500 text-xs">{mode.desc}</p>
+              </div>
+              {localSettings.performance_mode === mode.value && (
+                <CheckCircle className="w-5 h-5 text-blue-400" />
+              )}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Gate Settings */}
+      <div className="card">
+        <div className="card-header">
+          <h3 className="font-semibold flex items-center gap-2">
+            <Shield className="w-5 h-5 text-green-400" />
+            Gate Control
+          </h3>
+        </div>
+        <div className="space-y-4">
+          <label className="flex items-center justify-between">
+            <span>Auto Gate Trigger</span>
+            <input
+              type="checkbox"
+              checked={localSettings.auto_gate_trigger}
+              onChange={(e) => setLocalSettings({ ...localSettings, auto_gate_trigger: e.target.checked })}
+              className="toggle"
+            />
+          </label>
+          <div>
+            <label className="text-sm text-slate-500">Gate API URL (Optional)</label>
+            <input
+              type="text"
+              value={localSettings.gate_api_url || ''}
+              onChange={(e) => setLocalSettings({ ...localSettings, gate_api_url: e.target.value })}
+              placeholder="http://gate-controller/api/open"
+              className="input mt-1"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Save Button */}
+      <div className="flex justify-end gap-3">
+        <button onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg hover:bg-slate-600">
+          Cancel
+        </button>
+        <button onClick={handleSave} className="btn-primary" data-testid="save-settings-btn">
+          Save Settings
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// Add Camera Modal
+const AddCameraModal = ({ onAdd, onClose }) => {
+  const [form, setForm] = useState({
+    name: '',
+    source: '',
+    camera_type: 'entry',
+    priority: 1,
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onAdd(form);
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-content w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+          <Camera className="w-5 h-5 text-blue-400" />
+          Add Camera
+        </h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="text-sm text-slate-400">Camera Name</label>
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g., Main Entrance"
+              className="input mt-1"
+              required
+              data-testid="camera-name-input"
+            />
+          </div>
+          <div>
+            <label className="text-sm text-slate-400">Source</label>
+            <input
+              type="text"
+              value={form.source}
+              onChange={(e) => setForm({ ...form, source: e.target.value })}
+              placeholder="0, rtsp://..., or /path/to/video.mp4"
+              className="input mt-1"
+              required
+              data-testid="camera-source-input"
+            />
+            <p className="text-xs text-slate-600 mt-1">
+              Device index (0, 1), RTSP URL, or video file path
+            </p>
+          </div>
+          <div>
+            <label className="text-sm text-slate-400">Camera Type</label>
+            <select
+              value={form.camera_type}
+              onChange={(e) => setForm({ ...form, camera_type: e.target.value })}
+              className="select w-full mt-1"
+              data-testid="camera-type-select"
+            >
+              <option value="entry">Entry (Priority)</option>
+              <option value="exit">Exit</option>
+            </select>
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg">
+              Cancel
+            </button>
+            <button type="submit" className="btn-primary" data-testid="add-camera-btn">
+              Add Camera
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Add Apartment Modal
+const AddApartmentModal = ({ onAdd, onClose }) => {
+  const [form, setForm] = useState({
+    block: '',
+    number: '',
+    owner_name: '',
+    phone: '',
+    vehicle_quota: 2,
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onAdd(form);
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-content w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+          <Building2 className="w-5 h-5 text-purple-400" />
+          Add Apartment
+        </h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm text-slate-400">Block</label>
+              <input
+                type="text"
+                value={form.block}
+                onChange={(e) => setForm({ ...form, block: e.target.value })}
+                placeholder="A"
+                className="input mt-1"
+                required
+                data-testid="apartment-block-input"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-slate-400">Number</label>
+              <input
+                type="text"
+                value={form.number}
+                onChange={(e) => setForm({ ...form, number: e.target.value })}
+                placeholder="101"
+                className="input mt-1"
+                required
+                data-testid="apartment-number-input"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-sm text-slate-400">Owner Name</label>
+            <input
+              type="text"
+              value={form.owner_name}
+              onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
+              placeholder="Full Name"
+              className="input mt-1"
+              required
+              data-testid="apartment-owner-input"
+            />
+          </div>
+          <div>
+            <label className="text-sm text-slate-400">Phone (Optional)</label>
+            <input
+              type="text"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              placeholder="+90 555 123 4567"
+              className="input mt-1"
+            />
+          </div>
+          <div>
+            <label className="text-sm text-slate-400">Vehicle Quota</label>
+            <input
+              type="number"
+              min="1"
+              max="10"
+              value={form.vehicle_quota}
+              onChange={(e) => setForm({ ...form, vehicle_quota: parseInt(e.target.value) })}
+              className="input mt-1"
+              data-testid="apartment-quota-input"
+            />
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg">
+              Cancel
+            </button>
+            <button type="submit" className="btn-primary" data-testid="add-apartment-btn">
+              Add Apartment
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Add Vehicle Modal
+const AddVehicleModal = ({ apartments, onAdd, onClose }) => {
+  const [form, setForm] = useState({
+    plate: '',
+    apartment_id: '',
+    brand: '',
+    model: '',
+    color: '',
+  });
+  const [validationResult, setValidationResult] = useState(null);
+
+  const validatePlate = async (plate) => {
+    if (plate.length < 5) {
+      setValidationResult(null);
+      return;
+    }
+    try {
+      const res = await api.post('/api/vehicles/validate-plate', { plate });
+      setValidationResult(res.data);
+    } catch (err) {
+      setValidationResult({ is_valid: false, error: 'Validation failed' });
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (validationResult?.is_valid) {
+      onAdd({ ...form, plate: validationResult.normalized });
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-content w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+          <Car className="w-5 h-5 text-green-400" />
+          Add Vehicle
+        </h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="text-sm text-slate-400">License Plate</label>
+            <input
+              type="text"
+              value={form.plate}
+              onChange={(e) => {
+                setForm({ ...form, plate: e.target.value.toUpperCase() });
+                validatePlate(e.target.value);
+              }}
+              placeholder="34 ABC 1234"
+              className="input mt-1 text-center mono text-lg tracking-wider"
+              required
+              data-testid="vehicle-plate-input"
+            />
+            {validationResult && (
+              <div className={`mt-2 text-sm ${validationResult.is_valid ? 'text-green-400' : 'text-red-400'}`}>
+                {validationResult.is_valid ? (
+                  <span className="flex items-center gap-1">
+                    <CheckCircle className="w-4 h-4" />
+                    Valid: {validationResult.normalized} ({validationResult.city_name})
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1">
+                    <XCircle className="w-4 h-4" />
+                    {validationResult.error}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+          <div>
+            <label className="text-sm text-slate-400">Apartment</label>
+            <select
+              value={form.apartment_id}
+              onChange={(e) => setForm({ ...form, apartment_id: e.target.value })}
+              className="select w-full mt-1"
+              required
+              data-testid="vehicle-apartment-select"
+            >
+              <option value="">Select Apartment</option>
+              {apartments.map((apt) => (
+                <option key={apt.id} value={apt.id}>
+                  {apt.block}-{apt.number} ({apt.owner_name})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="text-sm text-slate-400">Brand</label>
+              <input
+                type="text"
+                value={form.brand}
+                onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                placeholder="Toyota"
+                className="input mt-1"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-slate-400">Model</label>
+              <input
+                type="text"
+                value={form.model}
+                onChange={(e) => setForm({ ...form, model: e.target.value })}
+                placeholder="Corolla"
+                className="input mt-1"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-slate-400">Color</label>
+              <input
+                type="text"
+                value={form.color}
+                onChange={(e) => setForm({ ...form, color: e.target.value })}
+                placeholder="White"
+                className="input mt-1"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg">
+              Cancel
+            </button>
+            <button 
+              type="submit" 
+              className="btn-primary" 
+              disabled={!validationResult?.is_valid}
+              data-testid="add-vehicle-btn"
+            >
+              Add Vehicle
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Test Plate Modal
+const TestPlateModal = ({ onTest, onClose }) => {
+  const [plate, setPlate] = useState('');
+  const [cameraType, setCameraType] = useState('entry');
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleTest = async () => {
+    setLoading(true);
+    const res = await onTest(plate, cameraType);
+    setResult(res);
+    setLoading(false);
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-content w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+          <Zap className="w-5 h-5 text-yellow-400" />
+          Test Plate Recognition
+        </h2>
+        <div className="space-y-4">
+          <div>
+            <label className="text-sm text-slate-400">Enter Plate</label>
+            <input
+              type="text"
+              value={plate}
+              onChange={(e) => setPlate(e.target.value.toUpperCase())}
+              placeholder="34 ABC 1234"
+              className="input mt-1 text-center mono text-xl tracking-wider"
+              data-testid="test-plate-input"
+            />
+          </div>
+          <div>
+            <label className="text-sm text-slate-400">Simulate Camera Type</label>
+            <select
+              value={cameraType}
+              onChange={(e) => setCameraType(e.target.value)}
+              className="select w-full mt-1"
+            >
+              <option value="entry">Entry Camera</option>
+              <option value="exit">Exit Camera</option>
+            </select>
+          </div>
+          <button
+            onClick={handleTest}
+            disabled={loading || !plate}
+            className="btn-primary w-full"
+            data-testid="simulate-plate-btn"
+          >
+            {loading ? 'Testing...' : 'Simulate Detection'}
+          </button>
+
+          {result && (
+            <div className={`p-4 rounded-lg ${result.success ? 'bg-slate-800' : 'bg-red-500/20'}`}>
+              {result.success ? (
+                <div className="space-y-2">
+                  <div className="plate-display mx-auto w-fit">{result.result?.plate}</div>
+                  <div className="grid grid-cols-2 gap-2 text-sm mt-4">
+                    <div className="flex items-center gap-2">
+                      {result.result?.is_authorized ? (
+                        <ShieldCheck className="w-5 h-5 text-green-400" />
+                      ) : (
+                        <ShieldAlert className="w-5 h-5 text-red-400" />
+                      )}
+                      <span>{result.result?.is_authorized ? 'Authorized' : 'Not Authorized'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {result.result?.gate_triggered ? (
+                        <CheckCircle className="w-5 h-5 text-green-400" />
+                      ) : (
+                        <XCircle className="w-5 h-5 text-slate-400" />
+                      )}
+                      <span>{result.result?.gate_triggered ? 'Gate Opened' : 'Gate Closed'}</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-red-400 flex items-center gap-2">
+                  <XCircle className="w-5 h-5" />
+                  {result.error || 'Invalid plate format'}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="flex justify-end mt-4">
+          <button onClick={onClose} className="px-4 py-2 bg-slate-700 rounded-lg">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ==================== MAIN APP ====================
+
+function App() {
+  // State
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [dashboard, setDashboard] = useState(null);
+  const [cameras, setCameras] = useState([]);
+  const [apartments, setApartments] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [settings, setSettings] = useState(null);
+  const [hardware, setHardware] = useState(null);
+  const [logs, setLogs] = useState([]);
+  const [plateLogs, setPlateLogs] = useState([]);
+  const [engineRunning, setEngineRunning] = useState(false);
+  const [cameraLayout, setCameraLayout] = useState(2); // 1, 2, or 4
+
+  // Modals
+  const [showSettings, setShowSettings] = useState(false);
+  const [showAddCamera, setShowAddCamera] = useState(false);
+  const [showAddApartment, setShowAddApartment] = useState(false);
+  const [showAddVehicle, setShowAddVehicle] = useState(false);
+  const [showTestPlate, setShowTestPlate] = useState(false);
+
+  // WebSocket
+  const wsRef = useRef(null);
+
+  // Fetch data
+  const fetchDashboard = useCallback(async () => {
+    try {
+      const res = await api.get('/api/dashboard');
+      setDashboard(res.data);
+      setEngineRunning(res.data.engine_running);
+    } catch (err) {
+      console.error('Failed to fetch dashboard', err);
+    }
+  }, []);
+
+  const fetchCameras = useCallback(async () => {
+    try {
+      const res = await api.get('/api/cameras');
+      setCameras(res.data);
+    } catch (err) {
+      console.error('Failed to fetch cameras', err);
+    }
+  }, []);
+
+  const fetchApartments = useCallback(async () => {
+    try {
+      const res = await api.get('/api/apartments');
+      setApartments(res.data);
+    } catch (err) {
+      console.error('Failed to fetch apartments', err);
+    }
+  }, []);
+
+  const fetchVehicles = useCallback(async () => {
+    try {
+      const res = await api.get('/api/vehicles');
+      setVehicles(res.data);
+    } catch (err) {
+      console.error('Failed to fetch vehicles', err);
+    }
+  }, []);
+
+  const fetchSettings = useCallback(async () => {
+    try {
+      const [settingsRes, hardwareRes] = await Promise.all([
+        api.get('/api/settings'),
+        api.get('/api/hardware'),
+      ]);
+      setSettings(settingsRes.data);
+      setHardware(hardwareRes.data);
+    } catch (err) {
+      console.error('Failed to fetch settings', err);
+    }
+  }, []);
+
+  const fetchPlateLogs = useCallback(async () => {
+    try {
+      const res = await api.get('/api/logs/plates?limit=50');
+      setPlateLogs(res.data.logs || []);
+    } catch (err) {
+      console.error('Failed to fetch plate logs', err);
+    }
+  }, []);
+
+  // Engine control
+  const startEngine = async () => {
+    try {
+      await api.post('/api/engine/start');
+      setEngineRunning(true);
+      fetchDashboard();
+    } catch (err) {
+      console.error('Failed to start engine', err);
+    }
+  };
+
+  const stopEngine = async () => {
+    try {
+      await api.post('/api/engine/stop');
+      setEngineRunning(false);
+      fetchDashboard();
+    } catch (err) {
+      console.error('Failed to stop engine', err);
+    }
+  };
+
+  // CRUD operations
+  const addCamera = async (data) => {
+    try {
+      await api.post('/api/cameras', data);
+      fetchCameras();
+      setShowAddCamera(false);
+    } catch (err) {
+      console.error('Failed to add camera', err);
+    }
+  };
+
+  const deleteCamera = async (id) => {
+    if (!window.confirm('Delete this camera?')) return;
+    try {
+      await api.delete(`/api/cameras/${id}`);
+      fetchCameras();
+    } catch (err) {
+      console.error('Failed to delete camera', err);
+    }
+  };
+
+  const addApartment = async (data) => {
+    try {
+      await api.post('/api/apartments', data);
+      fetchApartments();
+      setShowAddApartment(false);
+    } catch (err) {
+      console.error('Failed to add apartment', err);
+    }
+  };
+
+  const deleteApartment = async (id) => {
+    if (!window.confirm('Delete this apartment and all vehicles?')) return;
+    try {
+      await api.delete(`/api/apartments/${id}`);
+      fetchApartments();
+      fetchVehicles();
+    } catch (err) {
+      console.error('Failed to delete apartment', err);
+    }
+  };
+
+  const addVehicle = async (data) => {
+    try {
+      await api.post('/api/vehicles', data);
+      fetchVehicles();
+      setShowAddVehicle(false);
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Failed to add vehicle');
+    }
+  };
+
+  const deleteVehicle = async (id) => {
+    if (!window.confirm('Delete this vehicle?')) return;
+    try {
+      await api.delete(`/api/vehicles/${id}`);
+      fetchVehicles();
+    } catch (err) {
+      console.error('Failed to delete vehicle', err);
+    }
+  };
+
+  const updateSettings = async (data) => {
+    try {
+      await api.put('/api/settings', data);
+      fetchSettings();
+    } catch (err) {
+      console.error('Failed to update settings', err);
+    }
+  };
+
+  const testPlate = async (plate, cameraType) => {
+    try {
+      const res = await api.post('/api/test/simulate-plate', { plate, camera_type: cameraType });
+      fetchPlateLogs();
+      return res.data;
+    } catch (err) {
+      return { success: false, error: err.response?.data?.detail || 'Test failed' };
+    }
+  };
+
+  // WebSocket connection
+  useEffect(() => {
+    const wsUrl = API_URL.replace('http', 'ws') + '/api/ws';
+    const ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+      console.log('WebSocket connected');
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === 'log') {
+        setLogs((prev) => [...prev.slice(-99), data.data]);
+      } else if (data.type === 'plate') {
+        fetchPlateLogs();
+      }
+    };
+
+    ws.onclose = () => {
+      console.log('WebSocket disconnected');
+    };
+
+    wsRef.current = ws;
+
+    return () => {
+      ws.close();
+    };
+  }, []);
+
+  // Initial data fetch
+  useEffect(() => {
+    fetchDashboard();
+    fetchCameras();
+    fetchApartments();
+    fetchVehicles();
+    fetchSettings();
+    fetchPlateLogs();
+
+    const interval = setInterval(() => {
+      fetchDashboard();
+      fetchCameras();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [fetchDashboard, fetchCameras, fetchApartments, fetchVehicles, fetchSettings, fetchPlateLogs]);
+
+  // Navigation tabs
+  const tabs = [
+    { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
+    { id: 'cameras', label: 'Cameras', icon: Camera },
+    { id: 'apartments', label: 'Apartments', icon: Building2 },
+    { id: 'vehicles', label: 'Vehicles', icon: Car },
+    { id: 'logs', label: 'Logs', icon: List },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-lpr-dark">
+      {/* Header */}
+      <header className="bg-slate-800/80 border-b border-slate-700 px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
+              <Car className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h1 className="font-bold text-lg">Turkish LPR System</h1>
+              <p className="text-xs text-slate-500">License Plate Recognition</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            {/* Engine Control */}
+            <div className="flex items-center gap-2">
+              <span className={`status-dot ${engineRunning ? 'healthy' : ''}`}></span>
+              <span className="text-sm">{engineRunning ? 'Running' : 'Stopped'}</span>
+              <button
+                onClick={engineRunning ? stopEngine : startEngine}
+                className={`p-2 rounded-lg ${
+                  engineRunning
+                    ? 'bg-red-500/20 hover:bg-red-500/30 text-red-400'
+                    : 'bg-green-500/20 hover:bg-green-500/30 text-green-400'
+                }`}
+                data-testid="engine-toggle-btn"
+              >
+                {engineRunning ? <Square className="w-5 h-5" /> : <Play className="w-5 h-5" />}
+              </button>
+            </div>
+
+            {/* Test Plate */}
+            <button
+              onClick={() => setShowTestPlate(true)}
+              className="p-2 bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 rounded-lg"
+              data-testid="test-plate-btn"
+            >
+              <Zap className="w-5 h-5" />
+            </button>
+
+            {/* Settings */}
+            <button
+              onClick={() => setShowSettings(true)}
+              className="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg"
+              data-testid="settings-btn"
+            >
+              <Settings className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex gap-1 mt-4">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg transition ${
+                activeTab === tab.id
+                  ? 'bg-blue-500/20 text-blue-400'
+                  : 'text-slate-400 hover:bg-slate-700'
+              }`}
+              data-testid={`tab-${tab.id}`}
+            >
+              <tab.icon className="w-4 h-4" />
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 p-4 overflow-auto">
+        {/* Dashboard Tab */}
+        {activeTab === 'dashboard' && (
+          <div className="space-y-4 animate-slide-up">
+            {/* Stats */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard
+                icon={Car}
+                label="Plates Today"
+                value={dashboard?.total_plates_today || 0}
+                color="blue"
+              />
+              <StatCard
+                icon={ShieldCheck}
+                label="Authorized"
+                value={dashboard?.authorized_entries || 0}
+                color="green"
+              />
+              <StatCard
+                icon={ShieldAlert}
+                label="Unauthorized"
+                value={dashboard?.unauthorized_attempts || 0}
+                color="red"
+              />
+              <StatCard
+                icon={Camera}
+                label="Active Cameras"
+                value={dashboard?.active_cameras || 0}
+                subValue={`of ${cameras.length} configured`}
+                color="purple"
+              />
+            </div>
+
+            {/* Queue Stats */}
+            <div className="card">
+              <div className="card-header">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Server className="w-5 h-5 text-blue-400" />
+                  OCR Queue Status
+                </h3>
+                <StatusBadge status={dashboard?.system_health || 'healthy'} />
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
+                <div>
+                  <p className="text-2xl font-bold">{dashboard?.queue_status?.queue_size || 0}</p>
+                  <p className="text-xs text-slate-500">Queue Size</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{dashboard?.queue_status?.max_size || 20}</p>
+                  <p className="text-xs text-slate-500">Max Size</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{dashboard?.queue_status?.plates_processed || 0}</p>
+                  <p className="text-xs text-slate-500">Processed</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{dashboard?.queue_status?.frames_dropped || 0}</p>
+                  <p className="text-xs text-slate-500">Dropped</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{dashboard?.queue_status?.avg_processing_time_ms?.toFixed(0) || 0}ms</p>
+                  <p className="text-xs text-slate-500">Avg Time</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Camera Layout Selector */}
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold">Camera Feeds</h3>
+              <div className="flex gap-1">
+                {[1, 2, 4].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => setCameraLayout(n)}
+                    className={`px-3 py-1 rounded ${
+                      cameraLayout === n ? 'bg-blue-500 text-white' : 'bg-slate-700 text-slate-300'
+                    }`}
+                    data-testid={`layout-${n}`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Camera Grid */}
+            <div className={`grid gap-4 ${
+              cameraLayout === 1 ? 'grid-cols-1' : cameraLayout === 2 ? 'grid-cols-2' : 'grid-cols-2 lg:grid-cols-4'
+            }`}>
+              {cameras.slice(0, cameraLayout).map((camera) => (
+                <CameraFeed
+                  key={camera.id}
+                  camera={camera}
+                  onEdit={() => {}}
+                  onDelete={deleteCamera}
+                />
+              ))}
+              {cameras.length === 0 && (
+                <div className="col-span-full text-center py-12 text-slate-500">
+                  <Camera className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>No cameras configured</p>
+                  <button
+                    onClick={() => setShowAddCamera(true)}
+                    className="btn-primary mt-4"
+                  >
+                    Add Camera
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Cameras Tab */}
+        {activeTab === 'cameras' && (
+          <div className="space-y-4 animate-slide-up">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold">Camera Management</h2>
+              <button
+                onClick={() => setShowAddCamera(true)}
+                className="btn-primary flex items-center gap-2"
+                data-testid="add-camera-modal-btn"
+              >
+                <Plus className="w-4 h-4" />
+                Add Camera
+              </button>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              {cameras.map((camera) => (
+                <CameraFeed
+                  key={camera.id}
+                  camera={camera}
+                  onDelete={deleteCamera}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Apartments Tab */}
+        {activeTab === 'apartments' && (
+          <div className="space-y-4 animate-slide-up">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold">Apartment Management</h2>
+              <button
+                onClick={() => setShowAddApartment(true)}
+                className="btn-primary flex items-center gap-2"
+                data-testid="add-apartment-modal-btn"
+              >
+                <Plus className="w-4 h-4" />
+                Add Apartment
+              </button>
+            </div>
+
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {apartments.map((apt) => (
+                <div key={apt.id} className="card">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <Building2 className="w-5 h-5 text-purple-400" />
+                      <span className="font-bold text-lg">{apt.block}-{apt.number}</span>
+                    </div>
+                    <button
+                      onClick={() => deleteApartment(apt.id)}
+                      className="p-1 hover:bg-red-500/20 rounded"
+                      data-testid={`delete-apartment-${apt.id}`}
+                    >
+                      <Trash2 className="w-4 h-4 text-red-400" />
+                    </button>
+                  </div>
+                  <div className="text-sm space-y-1">
+                    <p><span className="text-slate-500">Owner:</span> {apt.owner_name}</p>
+                    <p><span className="text-slate-500">Phone:</span> {apt.phone || '-'}</p>
+                    <p>
+                      <span className="text-slate-500">Vehicles:</span>{' '}
+                      <span className={apt.vehicle_count >= apt.vehicle_quota ? 'text-red-400' : 'text-green-400'}>
+                        {apt.vehicle_count || 0}/{apt.vehicle_quota}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Vehicles Tab */}
+        {activeTab === 'vehicles' && (
+          <div className="space-y-4 animate-slide-up">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold">Vehicle Management</h2>
+              <button
+                onClick={() => setShowAddVehicle(true)}
+                className="btn-primary flex items-center gap-2"
+                data-testid="add-vehicle-modal-btn"
+              >
+                <Plus className="w-4 h-4" />
+                Add Vehicle
+              </button>
+            </div>
+
+            <div className="card overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-800">
+                  <tr>
+                    <th className="text-left p-3">Plate</th>
+                    <th className="text-left p-3">Apartment</th>
+                    <th className="text-left p-3">Vehicle</th>
+                    <th className="text-left p-3">Status</th>
+                    <th className="text-right p-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vehicles.map((v) => (
+                    <tr key={v.id} className="border-t border-slate-700">
+                      <td className="p-3">
+                        <span className="plate-display text-sm py-1 px-2">{v.plate}</span>
+                      </td>
+                      <td className="p-3">{v.apartment_name || '-'}</td>
+                      <td className="p-3">{[v.brand, v.model, v.color].filter(Boolean).join(' ') || '-'}</td>
+                      <td className="p-3">
+                        <StatusBadge status={v.is_active ? 'connected' : 'disconnected'} />
+                      </td>
+                      <td className="p-3 text-right">
+                        <button
+                          onClick={() => deleteVehicle(v.id)}
+                          className="p-1 hover:bg-red-500/20 rounded"
+                          data-testid={`delete-vehicle-${v.id}`}
+                        >
+                          <Trash2 className="w-4 h-4 text-red-400" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {vehicles.length === 0 && (
+                <div className="text-center py-8 text-slate-500">
+                  <Car className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>No vehicles registered</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Logs Tab */}
+        {activeTab === 'logs' && (
+          <div className="space-y-4 animate-slide-up">
+            <h2 className="text-xl font-bold">Plate Detection Logs</h2>
+
+            <div className="card overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-800">
+                  <tr>
+                    <th className="text-left p-3">Time</th>
+                    <th className="text-left p-3">Plate</th>
+                    <th className="text-left p-3">Camera</th>
+                    <th className="text-left p-3">Type</th>
+                    <th className="text-left p-3">Auth</th>
+                    <th className="text-left p-3">Gate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plateLogs.map((log) => (
+                    <tr key={log.id} className="border-t border-slate-700">
+                      <td className="p-3 mono text-xs">
+                        {new Date(log.timestamp).toLocaleString()}
+                      </td>
+                      <td className="p-3">
+                        <span className="plate-display text-xs py-0.5 px-1.5">{log.plate}</span>
+                      </td>
+                      <td className="p-3">{log.camera_name}</td>
+                      <td className="p-3">
+                        <span className={`px-2 py-0.5 rounded text-xs ${
+                          log.camera_type === 'entry' ? 'bg-green-500/20 text-green-400' : 'bg-blue-500/20 text-blue-400'
+                        }`}>
+                          {log.camera_type}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        {log.is_authorized ? (
+                          <ShieldCheck className="w-5 h-5 text-green-400" />
+                        ) : (
+                          <ShieldAlert className="w-5 h-5 text-red-400" />
+                        )}
+                      </td>
+                      <td className="p-3">
+                        {log.gate_triggered ? (
+                          <CheckCircle className="w-5 h-5 text-green-400" />
+                        ) : (
+                          <XCircle className="w-5 h-5 text-slate-600" />
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {plateLogs.length === 0 && (
+                <div className="text-center py-8 text-slate-500">
+                  <List className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>No plate detections yet</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Log Bar */}
+      <LogBar logs={logs} />
+
+      {/* Modals */}
+      {showSettings && (
+        <div className="modal-backdrop" onClick={() => setShowSettings(false)}>
+          <div className="modal-content w-full max-w-2xl" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <Settings className="w-5 h-5 text-slate-400" />
+              System Settings
+            </h2>
+            <SettingsPanel
+              settings={settings}
+              hardware={hardware}
+              onUpdateSettings={updateSettings}
+              onClose={() => setShowSettings(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {showAddCamera && <AddCameraModal onAdd={addCamera} onClose={() => setShowAddCamera(false)} />}
+      {showAddApartment && <AddApartmentModal onAdd={addApartment} onClose={() => setShowAddApartment(false)} />}
+      {showAddVehicle && <AddVehicleModal apartments={apartments} onAdd={addVehicle} onClose={() => setShowAddVehicle(false)} />}
+      {showTestPlate && <TestPlateModal onTest={testPlate} onClose={() => setShowTestPlate(false)} />}
+    </div>
+  );
+}
+
+export default App;
