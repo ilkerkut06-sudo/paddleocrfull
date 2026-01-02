@@ -47,6 +47,7 @@ from turkish_plate_validator import TurkishPlateValidator
 from gpu_detector import HardwareDetector
 from lpr_engine import LPREngine
 from camera_manager import CameraConfig
+from language_manager import get_language_manager, LanguageManager
 
 # Global state
 db = None
