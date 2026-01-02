@@ -108,10 +108,14 @@ def log_callback(level: str, message: str, source: str, details: dict = None):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager"""
-    global lpr_engine
+    global lpr_engine, language_manager
     
     # Startup
     logger.info("Starting Turkish LPR System...")
+    
+    # Initialize language manager
+    language_manager = get_language_manager()
+    logger.info(f"Languages loaded: {[l['code'] for l in language_manager.get_available_languages()]}")
     
     # Initialize database
     get_db()
