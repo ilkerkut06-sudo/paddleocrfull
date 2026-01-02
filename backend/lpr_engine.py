@@ -156,7 +156,7 @@ class LPREngine:
     
     def _load_authorized_plates(self):
         """Load authorized plates from database"""
-        if self.db:
+        if self.db is not None:
             try:
                 vehicles = list(self.db.vehicles.find({'is_active': True}))
                 self._authorized_plates = {
