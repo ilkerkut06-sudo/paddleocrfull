@@ -423,7 +423,7 @@ class LPREngine:
         """
         try:
             # Check if auto-gate trigger is enabled
-            if self.db:
+            if self.db is not None:
                 settings = self.db.settings.find_one({'id': 'system_settings'})
                 if settings and not settings.get('auto_gate_trigger', True):
                     return False
