@@ -9,7 +9,7 @@ aiofiles==24.1.0
 numpy==1.26.4
 opencv-python-headless==4.10.0.84
 ultralytics==8.2.0
-paddlepaddle==2.6.1
+paddlepaddle==2.6.2
 paddleocr==2.8.1
 torch==2.3.0
 torchvision==0.18.0
